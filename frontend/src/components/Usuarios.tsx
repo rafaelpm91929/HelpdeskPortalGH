@@ -705,11 +705,11 @@ export const Usuarios: React.FC<UsuariosProps> = ({ agenciaId, colores, isDarkMo
                 area: 7
             };
 
-            worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+            worksheet.eachRow({ includeEmpty: false }, (row: any, rowNumber: number) => {
                 if (headerRowNumber > 0 || rowNumber > 15) return;
 
                 const rowValues: string[] = [];
-                row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+                row.eachCell({ includeEmpty: true }, (cell: any, colNumber: number) => {
                     rowValues[colNumber] = extractCellText(cell.value)
                         .toLowerCase()
                         .normalize('NFD')
@@ -741,7 +741,7 @@ export const Usuarios: React.FC<UsuariosProps> = ({ agenciaId, colores, isDarkMo
 
             const rawParsed: Omit<IExcelUserRow, 'valido' | 'errorMsg'>[] = [];
 
-            worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+            worksheet.eachRow({ includeEmpty: false }, (row: any, rowNumber: number) => {
                 if (rowNumber <= headerRowNumber) return;
 
                 const nombre = extractCellText(row.getCell(colMap.nombre).value);

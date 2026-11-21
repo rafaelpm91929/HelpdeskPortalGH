@@ -217,21 +217,27 @@ export const LoginPage: React.FC = () => {
             }
         } catch (error: any) {
             console.error('❌ Error en login:', error);
-            const errorMsg = error.response?.data?.error || error.message || '';
+            const rawMsg = error.response?.data?.error || error.message || '';
+            const isTechnical = /(\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b|failed to connect|could not connect|sequence|1433|network error|status code|timeout)/i.test(rawMsg);
+            const errorMsg = isTechnical
+                ? 'El servicio no está disponible temporalmente. Intenta nuevamente en unos momentos.'
+                : rawMsg;
             
             // Determinar si es un error de credenciales incorrectas/inválidas
-            if (errorMsg.toLowerCase().includes('credenciales') || 
+            if (!isTechnical && (
+                errorMsg.toLowerCase().includes('credenciales') || 
                 errorMsg.toLowerCase().includes('contraseña') || 
                 errorMsg.toLowerCase().includes('usuario') ||
                 errorMsg.toLowerCase().includes('incorrectas') ||
                 errorMsg.toLowerCase().includes('inválidas') ||
-                errorMsg.toLowerCase().includes('invalid')) {
+                errorMsg.toLowerCase().includes('invalid')
+            )) {
                 showSmartyMessage('❌ ¡Contraseña o credenciales incorrectas!');
+                toast.error('Credenciales incorrectas. Verifica tu correo y contraseña.');
             } else {
                 showSmartyMessage('❌ ¡Error al iniciar sesión!');
+                toast.error(errorMsg || 'No se pudo iniciar sesión en este momento. Intenta nuevamente.');
             }
-
-            toast.error(errorMsg || '❌ Error al iniciar sesión');
         } finally {
             setLoading(false);
         }

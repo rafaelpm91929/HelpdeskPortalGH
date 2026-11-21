@@ -49,19 +49,20 @@ let pool: sql.ConnectionPool | null = null;
 // ============================================
 export const getConnection = async (): Promise<sql.ConnectionPool> => {
     try {
-        if (!pool) {
+        if (!pool || !pool.connected) {
             console.log('🔄 Conectando a SQL Server...');
             pool = await sql.connect(dbConfig);
             console.log('✅ Conectado a SQL Server exitosamente');
         }
         return pool;
     } catch (error: any) {
+        pool = null;
         console.error('❌ Error conectando a SQL Server:');
         console.error(`   📝 Mensaje: ${error.message}`);
         if (error.code) {
             console.error(`   🔍 Código: ${error.code}`);
         }
-        throw error;
+        throw new Error('El servicio no está disponible temporalmente. Por favor, intenta nuevamente en unos momentos.');
     }
 };
 

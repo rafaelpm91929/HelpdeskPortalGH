@@ -75,6 +75,34 @@ app.use(limiter);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Sanitizar cualquier mensaje de error saliente para nunca exponer IPs internas ni errores técnicos de BD
+const sanitizeBackendError = (msg: any): string => {
+    if (typeof msg !== 'string' || !msg.trim()) {
+        return 'Ocurrió un error al procesar la solicitud. Intenta nuevamente.';
+    }
+    const technicalPattern = /(\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b|failed to connect|could not connect|\(sequence\)|:1433\b|econnrefused|etimedout|esocket|elogin|connectionerror|requesterror|mssql|tbl_|sql server)/i;
+    if (technicalPattern.test(msg)) {
+        return 'El servicio no está disponible temporalmente. Por favor, intenta nuevamente en unos momentos.';
+    }
+    return msg;
+};
+
+app.use((req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = (body: any) => {
+        if (body && typeof body === 'object') {
+            if (typeof body.error === 'string') {
+                body.error = sanitizeBackendError(body.error);
+            }
+            if (body.success === false && typeof body.message === 'string') {
+                body.message = sanitizeBackendError(body.message);
+            }
+        }
+        return originalJson(body);
+    };
+    next();
+});
+
 // Servir archivos estáticos
 app.use('/uploads', (req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
@@ -108,8 +136,7 @@ app.get('/api/health', (req, res) => {
     res.json({
         status: 'OK',
         message: '🚀 Helpdesk API funcionando',
-        timestamp: new Date().toISOString(),
-        publicIP: PUBLIC_IP
+        timestamp: new Date().toISOString()
     });
 });
 
