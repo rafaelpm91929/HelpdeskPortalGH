@@ -619,7 +619,8 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
 
         const invalidFiles = fileArray.filter(f => f.size > 10 * 1024 * 1024);
         if (invalidFiles.length > 0) {
-            toast.error('⚠️ Algunos archivos superan los 10MB');
+            toast.error('⚠️ Algunos archivos superan los 10MB por archivo');
+            e.target.value = '';
             return;
         }
 
@@ -627,10 +628,20 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
         const invalidTypes = fileArray.filter(f => !allowedTypes.includes(f.type));
         if (invalidTypes.length > 0) {
             toast.error('⚠️ Solo se permiten PDF e imágenes');
+            e.target.value = '';
+            return;
+        }
+
+        const maxTotalBytes = 50 * 1024 * 1024; // 50 MB total
+        const totalSize = [...formData.archivos, ...fileArray].reduce((sum, f) => sum + f.size, 0);
+        if (totalSize > maxTotalBytes) {
+            toast.error('⚠️ El peso total de los archivos no puede superar los 50MB');
+            e.target.value = '';
             return;
         }
 
         setFormData({ ...formData, archivos: [...formData.archivos, ...fileArray] });
+        e.target.value = '';
     };
 
     const removeFile = (index: number) => {
@@ -1829,7 +1840,7 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                                 {/* Archivos adjuntos */}
                                 <div style={{ gridColumn: 'span 2' }}>
                                     <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
-                                        Archivos adjuntos (PDF, imágenes - máximo 10MB por archivo)
+                                        Archivos adjuntos (PDF, imágenes - máx. 10MB por archivo, 50MB en total)
                                     </label>
                                     <input
                                         type="file"

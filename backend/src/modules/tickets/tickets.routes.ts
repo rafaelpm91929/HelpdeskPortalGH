@@ -219,11 +219,15 @@ const fileFilter = (req: any, file: any, cb: any) => {
     }
 };
 
+const MAX_TOTAL_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB total por envío
+const MAX_FILES_PER_UPLOAD = 100;
+
 const upload = multer({
     storage,
     fileFilter,
     limits: {
-        fileSize: 10 * 1024 * 1024 // 10MB
+        fileSize: 10 * 1024 * 1024, // 10MB por archivo
+        files: MAX_FILES_PER_UPLOAD
     }
 });
 
@@ -267,9 +271,61 @@ const uploadAdmin = multer({
     storage: storageAdmin,
     fileFilter: fileFilterAdmin,
     limits: {
-        fileSize: 20 * 1024 * 1024 // 20MB
+        fileSize: 20 * 1024 * 1024, // 20MB por archivo
+        files: MAX_FILES_PER_UPLOAD
     }
 });
+
+/**
+ * Envuelve multer para validar que el peso total no exceda 50 MB y responder errores en JSON.
+ */
+const handleTicketUpload = (multerMiddleware: any) => {
+    return (req: any, res: any, next: any) => {
+        multerMiddleware(req, res, (err: any) => {
+            if (err) {
+                if (err instanceof multer.MulterError) {
+                    if (err.code === 'LIMIT_FILE_SIZE') {
+                        return res.status(400).json({
+                            success: false,
+                            error: 'Uno de los archivos supera el tamaño máximo permitido por archivo.'
+                        });
+                    }
+                    if (err.code === 'LIMIT_FILE_COUNT') {
+                        return res.status(400).json({
+                            success: false,
+                            error: `Solo puedes adjuntar hasta ${MAX_FILES_PER_UPLOAD} archivos por envío.`
+                        });
+                    }
+                }
+                return res.status(400).json({
+                    success: false,
+                    error: err.message || 'Error al procesar los archivos adjuntos.'
+                });
+            }
+
+            const files = (req.files as Express.Multer.File[]) || [];
+            const totalSize = files.reduce((sum, file) => sum + (file.size || 0), 0);
+
+            if (totalSize > MAX_TOTAL_UPLOAD_BYTES) {
+                for (const file of files) {
+                    try {
+                        if (file.path && fs.existsSync(file.path)) {
+                            fs.unlinkSync(file.path);
+                        }
+                    } catch (unlinkErr) {
+                        console.error('Error al eliminar archivo excedente:', unlinkErr);
+                    }
+                }
+                return res.status(400).json({
+                    success: false,
+                    error: 'El tamaño total de los archivos adjuntos no puede superar los 50 MB.'
+                });
+            }
+
+            next();
+        });
+    };
+};
 
 const ensureMensajesArchivosColumn = async (pool: any) => {
     try {
@@ -862,7 +918,7 @@ router.get('/:id/detalle', authMiddleware, async (req: any, res: any) => {
 // ============================================
 // POST /api/tickets - Crear ticket
 // ============================================
-router.post('/', authMiddleware, upload.array('archivos', 5), async (req: any, res: any) => {
+router.post('/', authMiddleware, handleTicketUpload(upload.array('archivos', MAX_FILES_PER_UPLOAD)), async (req: any, res: any) => {
     try {
         const { 
             asunto, 
@@ -1259,7 +1315,7 @@ router.put('/:id/asignar', authMiddleware, async (req: any, res: any) => {
 // ============================================
 // POST /api/tickets/:id/responder - Responder ticket
 // ============================================
-router.post('/:id/responder', authMiddleware, uploadAdmin.array('archivos', 5), async (req: any, res: any) => {
+router.post('/:id/responder', authMiddleware, handleTicketUpload(uploadAdmin.array('archivos', MAX_FILES_PER_UPLOAD)), async (req: any, res: any) => {
     try {
         const { id } = req.params;
         const { mensaje, usuario_id, es_interno } = req.body;

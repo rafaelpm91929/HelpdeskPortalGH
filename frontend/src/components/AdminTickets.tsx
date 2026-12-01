@@ -267,16 +267,20 @@ export const AdminTickets: React.FC<AdminTicketsProps> = ({
     const handleReplyFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const selectedFiles = Array.from(e.target.files);
-        const maxSizeBytes = 20 * 1024 * 1024; // 20 MB
+        const maxSizeBytes = 20 * 1024 * 1024; // 20 MB por archivo
+        const maxTotalBytes = 50 * 1024 * 1024; // 50 MB total
 
         const invalidFiles = selectedFiles.filter(f => f.size > maxSizeBytes);
         if (invalidFiles.length > 0) {
-            toast.error(`❌ ${invalidFiles.length} archivo(s) superan el límite de 20 MB.`);
+            toast.error(`❌ ${invalidFiles.length} archivo(s) superan el límite de 20 MB por archivo.`);
+            if (replyFileInputRef.current) replyFileInputRef.current.value = '';
             return;
         }
 
-        if (replyFiles.length + selectedFiles.length > 5) {
-            toast.error('❌ Solo puedes adjuntar hasta 5 archivos.');
+        const totalSize = [...replyFiles, ...selectedFiles].reduce((sum, f) => sum + f.size, 0);
+        if (totalSize > maxTotalBytes) {
+            toast.error('❌ El peso total de los archivos no puede superar los 50 MB.');
+            if (replyFileInputRef.current) replyFileInputRef.current.value = '';
             return;
         }
 
@@ -929,7 +933,7 @@ export const AdminTickets: React.FC<AdminTicketsProps> = ({
                                                         gap: '6px'
                                                     }}
                                                 >
-                                                    📎 Adjuntar Archivos (PDF, Excel, Imagen &lt; 20MB)
+                                                    📎 Adjuntar Archivos (PDF, Excel, Imagen - máx. 20MB c/u, 50MB total)
                                                 </button>
                                             </div>
 
