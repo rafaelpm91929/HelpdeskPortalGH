@@ -6,6 +6,7 @@ export interface IUsuario {
     rol: 'superadmin' | 'admin' | 'agente' | 'usuario';
     agencia_id: number;
     area?: string;  // 🔥 AGREGAR ESTA LÍNEA
+    agencia_visualizacion?: string;
     telefono?: string;
     puesto?: string;
 }

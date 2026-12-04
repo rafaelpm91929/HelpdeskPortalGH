@@ -14,11 +14,12 @@ export class UsuarioModel {
             .input('telefono', usuario.telefono || '')
             .input('puesto', usuario.puesto || '')
             .input('area', usuario.area || '')  // 🔥 Área asignada por admin
+            .input('agencia_visualizacion', usuario.agencia_visualizacion || null)
             .query(`
                 INSERT INTO tbl_usuarios 
-                (agencia_id, nombre, apellido, email, password_hash, rol, telefono, puesto, area)
+                (agencia_id, nombre, apellido, email, password_hash, rol, telefono, puesto, area, agencia_visualizacion)
                 OUTPUT INSERTED.id
-                VALUES (@agencia_id, @nombre, @apellido, @email, @password_hash, @rol, @telefono, @puesto, @area)
+                VALUES (@agencia_id, @nombre, @apellido, @email, @password_hash, @rol, @telefono, @puesto, @area, @agencia_visualizacion)
             `);
         return result.recordset[0].id;
     }
@@ -58,7 +59,7 @@ export class UsuarioModel {
             .input('agenciaId', agenciaId)
             .query(`
                 SELECT id, nombre, apellido, email, telefono, puesto, area, 
-                       rol, activo, fecha_creacion, avatar_url
+                       agencia_visualizacion, rol, activo, fecha_creacion, avatar_url
                 FROM tbl_usuarios 
                 WHERE agencia_id = @agenciaId
                 ORDER BY fecha_creacion DESC

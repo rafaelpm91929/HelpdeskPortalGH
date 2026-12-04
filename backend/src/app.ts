@@ -115,7 +115,7 @@ app.use('/uploads', (req, res, next) => {
 const juridicoDistPath = path.join(__dirname, '../../juridico/front/dist');
 if (fs.existsSync(juridicoDistPath)) {
     app.use('/juridico', express.static(juridicoDistPath));
-    app.get(['/juridico', '/juridico/*'], (req, res) => {
+    app.get(/^\/juridico(\/.*)?$/, (req, res) => {
         res.sendFile(path.join(juridicoDistPath, 'index.html'));
     });
 }
@@ -189,6 +189,17 @@ const runMigrations = async () => {
             WHERE numero_secuencial IS NULL;
         `);
         
+        // 3. Agregar columna agencia_visualizacion en tbl_usuarios si no existe
+        await pool.request().query(`
+            IF NOT EXISTS (
+                SELECT * FROM sys.columns 
+                WHERE object_id = OBJECT_ID('tbl_usuarios') AND name = 'agencia_visualizacion'
+            )
+            BEGIN
+                ALTER TABLE tbl_usuarios ADD agencia_visualizacion NVARCHAR(150) NULL;
+            END
+        `);
+
         console.log('✅ Migraciones de base de datos completadas con éxito');
     } catch (error) {
         console.error('❌ Error ejecutando migraciones:', error);

@@ -39,6 +39,7 @@ interface IUsuario {
     email: string;
     rol: string;
     agencia_id: number;
+    agencia_visualizacion?: string;
     activo: boolean;
     fecha_creacion: string;
 }
@@ -551,7 +552,8 @@ export const SuperAdminDashboard: React.FC = () => {
         apellido: '',
         email: '',
         password: '',
-        agencia_id: 1
+        agencia_id: 1,
+        agencia_visualizacion: ''
     });
     const [messagingUser, setMessagingUser] = useState<IUsuario | null>(null);
     const [showBroadcastModal, setShowBroadcastModal] = useState<boolean>(false);
@@ -885,13 +887,16 @@ export const SuperAdminDashboard: React.FC = () => {
     const createAdmin = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
+            const selectedAg = agencias.find(ag => ag.id === adminForm.agencia_id);
+            const isCorporativo = selectedAg?.subdominio?.toLowerCase() === 'grupohuerta';
             const response = await api.post('/auth/users', {
                 ...adminForm,
+                agencia_visualizacion: isCorporativo ? adminForm.agencia_visualizacion : '',
                 rol: 'admin'
             });
             toast.success('✅ Administrador creado');
             setShowAdminModal(false);
-            setAdminForm({ nombre: '', apellido: '', email: '', password: '', agencia_id: agencias[0]?.id || 1 });
+            setAdminForm({ nombre: '', apellido: '', email: '', password: '', agencia_id: agencias[0]?.id || 1, agencia_visualizacion: '' });
             loadAdmins();
         } catch (error: any) {
             toast.error(error.response?.data?.error || '❌ Error al crear administrador');
@@ -902,17 +907,20 @@ export const SuperAdminDashboard: React.FC = () => {
         e.preventDefault();
         if (!editingAdmin) return;
         try {
+            const selectedAg = agencias.find(ag => ag.id === adminForm.agencia_id);
+            const isCorporativo = selectedAg?.subdominio?.toLowerCase() === 'grupohuerta';
             await api.put(`/auth/users/${editingAdmin.id}`, {
                 nombre: adminForm.nombre,
                 apellido: adminForm.apellido,
                 email: adminForm.email,
                 agencia_id: adminForm.agencia_id,
+                agencia_visualizacion: isCorporativo ? adminForm.agencia_visualizacion : '',
                 password: adminForm.password || undefined
             });
             toast.success('✅ Administrador actualizado');
             setShowAdminModal(false);
             setEditingAdmin(null);
-            setAdminForm({ nombre: '', apellido: '', email: '', password: '', agencia_id: agencias[0]?.id || 1 });
+            setAdminForm({ nombre: '', apellido: '', email: '', password: '', agencia_id: agencias[0]?.id || 1, agencia_visualizacion: '' });
             loadAdmins();
         } catch (error: any) {
             toast.error(error.response?.data?.error || '❌ Error al actualizar administrador');
@@ -1718,7 +1726,8 @@ export const SuperAdminDashboard: React.FC = () => {
                                         apellido: '', 
                                         email: '', 
                                         password: '', 
-                                        agencia_id: agencias[0]?.id || 1 
+                                        agencia_id: agencias[0]?.id || 1,
+                                        agencia_visualizacion: ''
                                     });
                                     setShowAdminModal(true);
                                 }}
@@ -1894,7 +1903,8 @@ export const SuperAdminDashboard: React.FC = () => {
                                                                     apellido: admin.apellido,
                                                                     email: admin.email,
                                                                     password: '',
-                                                                    agencia_id: admin.agencia_id
+                                                                    agencia_id: admin.agencia_id,
+                                                                    agencia_visualizacion: admin.agencia_visualizacion || ''
                                                                 });
                                                                 setShowAdminModal(true);
                                                             }}
@@ -2476,6 +2486,27 @@ export const SuperAdminDashboard: React.FC = () => {
                                     ))}
                                 </select>
                             </div>
+
+                            {agencias.find(ag => ag.id === adminForm.agencia_id)?.subdominio?.toLowerCase() === 'grupohuerta' && (
+                                <div style={{ marginBottom: '12px' }}>
+                                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
+                                        Agencia Visualización
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ej. KIA LA VILLA"
+                                        value={adminForm.agencia_visualizacion}
+                                        onChange={(e) => setAdminForm({ ...adminForm, agencia_visualizacion: e.target.value })}
+                                        style={{
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            border: '1px solid #d1d5db',
+                                            borderRadius: '6px',
+                                            outline: 'none'
+                                        }}
+                                    />
+                                </div>
+                            )}
 
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>

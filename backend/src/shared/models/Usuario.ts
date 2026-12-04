@@ -8,6 +8,7 @@ export interface IUsuario {
     telefono?: string;
     puesto?: string;
     area?: string;
+    agencia_visualizacion?: string;
     avatar_url?: string;
     rol: 'superadmin' | 'admin' | 'agente' | 'usuario';
     email_verificado?: boolean;

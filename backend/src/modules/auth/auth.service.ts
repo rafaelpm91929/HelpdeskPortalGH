@@ -21,7 +21,8 @@ export class AuthService {
             rol: userData.rol || 'usuario',
             telefono: userData.telefono || '',
             puesto: userData.puesto || '',
-            area: userData.area || ''  // 🔥 Área asignada por admin
+            area: userData.area || '',  // 🔥 Área asignada por admin
+            agencia_visualizacion: userData.agencia_visualizacion || null
         });
 
         console.log('👤 Usuario registrado:', { userId, agencia_id: userData.agencia_id, area: userData.area });

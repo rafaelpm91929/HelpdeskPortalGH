@@ -106,6 +106,7 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
 
     const [tickets, setTickets] = useState<ITicket[]>([]);
     const [areas, setAreas] = useState<IArea[]>([]);
+    const [agentes, setAgentes] = useState<{ id: number; nombre: string; apellido: string; agencia_visualizacion?: string; rol: string }[]>([]);
     const [agenciaInfo, setAgenciaInfo] = useState<IAgenciaInfo | null>(null);
     const [selectedTicket, setSelectedTicket] = useState<ITicket | null>(null);
     const selectedTicketIdRef = useRef<number | null>(null);
@@ -343,9 +344,12 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
         estado: 'abierto',
         prioridad: 'media',
         area: user?.area || '',
+        agente_id: '',
         descripcion: '',
         archivos: [] as File[]
     });
+
+    const isCorporativoHuerta = agenciaInfo?.subdominio?.trim().toLowerCase() === 'grupohuerta';
 
     // ============================================
     // FUNCIÓN PARA PARSEAR ARCHIVOS
@@ -446,6 +450,9 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
 
             if (actualAgenciaId) {
                 await loadAreas(actualAgenciaId);
+                if (infoResponse?.data?.data?.subdominio?.trim().toLowerCase() === 'grupohuerta') {
+                    await loadAgentes(actualAgenciaId);
+                }
             }
             await loadTickets();
 
@@ -480,6 +487,17 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
             }
         } catch (error) {
             console.error('Error loading areas:', error);
+        }
+    };
+
+    const loadAgentes = async (agenciaId: number) => {
+        try {
+            const response = await api.get(`/tickets/agentes/${agenciaId}`);
+            if (response.data.success) {
+                setAgentes(response.data.data || []);
+            }
+        } catch (error) {
+            console.error('Error loading agentes:', error);
         }
     };
 
@@ -564,6 +582,11 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
             return;
         }
 
+        if (isCorporativoHuerta && !formData.agente_id) {
+            toast.error('⚠️ Debes seleccionar un agente para dirigir tu ticket');
+            return;
+        }
+
         try {
             setLoading(true);
 
@@ -573,6 +596,9 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
             submitData.append('estado', formData.estado);
             submitData.append('prioridad', formData.prioridad);
             submitData.append('area', formData.area);
+            if (isCorporativoHuerta && formData.agente_id) {
+                submitData.append('agente_id', formData.agente_id);
+            }
             submitData.append('descripcion', formData.descripcion);
             submitData.append('usuario_id', String(user?.id));
             submitData.append('agencia_id', String(user?.agencia_id));
@@ -595,6 +621,7 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                     estado: 'abierto',
                     prioridad: 'media',
                     area: user?.area || '',
+                    agente_id: '',
                     descripcion: '',
                     archivos: []
                 });
@@ -1814,6 +1841,42 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                                     )}
                                 </div>
 
+                                {/* Agente destino (solo Corporativo Huerta) */}
+                                {isCorporativoHuerta && (
+                                    <div style={{ gridColumn: 'span 2' }}>
+                                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
+                                            Agente *
+                                        </label>
+                                        <select
+                                            required
+                                            value={formData.agente_id}
+                                            onChange={(e) => setFormData({ ...formData, agente_id: e.target.value })}
+                                            style={{
+                                                width: '100%',
+                                                padding: '10px 12px',
+                                                border: '1px solid #d1d5db',
+                                                borderRadius: '6px',
+                                                outline: 'none',
+                                                fontSize: '14px',
+                                                backgroundColor: 'white'
+                                            }}
+                                        >
+                                            <option value="">Seleccionar agente...</option>
+                                            {agentes.map((ag) => {
+                                                const nombreCompleto = `${ag.nombre} ${ag.apellido || ''}`.trim();
+                                                const label = ag.agencia_visualizacion?.trim()
+                                                    ? `${ag.agencia_visualizacion.trim()} (${nombreCompleto})`
+                                                    : nombreCompleto;
+                                                return (
+                                                    <option key={ag.id} value={ag.id}>
+                                                        {label}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                    </div>
+                                )}
+
                                 {/* Descripción */}
                                 <div style={{ gridColumn: 'span 2' }}>
                                     <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
@@ -1906,6 +1969,7 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                                             estado: 'abierto',
                                             prioridad: 'media',
                                             area: user?.area || '',
+                                            agente_id: '',
                                             descripcion: '',
                                             archivos: []
                                         });

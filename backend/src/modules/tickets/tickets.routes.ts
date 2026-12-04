@@ -26,7 +26,14 @@ export function writeLog(message: string) {
 // ============================================
 // HELPER PARA NOTIFICACIONES
 // ============================================
-export async function crearNotificaciones(ticketId: number, agenciaId: number, mensaje: string, agenteId: number | null, excluirUsuarioId?: number) {
+export async function crearNotificaciones(
+    ticketId: number,
+    agenciaId: number,
+    mensaje: string,
+    agenteId: number | null,
+    excluirUsuarioId?: number,
+    soloAgente: boolean = false
+) {
     try {
         writeLog(`[crearNotificaciones] Iniciando - ticketId: ${ticketId}, agenciaId: ${agenciaId}, mensaje: "${mensaje}", agenteId: ${agenteId}, excluirUsuarioId: ${excluirUsuarioId}`);
         const pool = await getConnection();
@@ -41,18 +48,21 @@ export async function crearNotificaciones(ticketId: number, agenciaId: number, m
         // Enlace del portal estático para atender la solicitud (Soporte HTTPS)
         const linkPortal = 'https://helpdesksmartsolutions.mooo.com';
 
-        // Seleccionamos tanto el ID como el email de los admins y superadmins de la agencia
-        const adminsResult = await pool.request()
-            .input('agencia_id', agenciaId)
-            .query("SELECT id, email FROM tbl_usuarios WHERE agencia_id = @agencia_id AND rol IN ('admin', 'superadmin')");
-            
         // Mapa de destinatarios: id -> email
         const recipientMap = new Map<number, string>();
-        adminsResult.recordset.forEach((r: any) => {
-            if (r.email) {
-                recipientMap.set(r.id, r.email);
-            }
-        });
+
+        if (!soloAgente || !agenteId) {
+            // Seleccionamos tanto el ID como el email de los admins y superadmins de la agencia
+            const adminsResult = await pool.request()
+                .input('agencia_id', agenciaId)
+                .query("SELECT id, email FROM tbl_usuarios WHERE agencia_id = @agencia_id AND rol IN ('admin', 'superadmin')");
+
+            adminsResult.recordset.forEach((r: any) => {
+                if (r.email) {
+                    recipientMap.set(r.id, r.email);
+                }
+            });
+        }
         
         if (agenteId) {
             // Obtener el email del agente asignado
@@ -731,6 +741,54 @@ router.get('/usuario/:usuario_id', authMiddleware, async (req: any, res: any) =>
 });
 
 // ============================================
+// GET /api/tickets/agentes/:agencia_id
+// ============================================
+router.get('/agentes/:agencia_id', authMiddleware, async (req: any, res: any) => {
+    try {
+        const { agencia_id } = req.params;
+        const currentUser = req.user;
+        const agenciaIdNum = parseInt(agencia_id, 10);
+
+        if (isNaN(agenciaIdNum)) {
+            return res.status(400).json({
+                success: false,
+                error: 'ID de agencia inválido'
+            });
+        }
+
+        if (currentUser.rol !== 'superadmin' && currentUser.agenciaId !== agenciaIdNum) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permiso para ver agentes de otra agencia'
+            });
+        }
+
+        const pool = await getConnection();
+        const result = await pool.request()
+            .input('agencia_id', agenciaIdNum)
+            .query(`
+                SELECT id, nombre, apellido, agencia_visualizacion, rol
+                FROM tbl_usuarios
+                WHERE agencia_id = @agencia_id
+                  AND rol IN ('admin', 'agente')
+                  AND activo = 1
+                ORDER BY agencia_visualizacion ASC, nombre ASC, apellido ASC
+            `);
+
+        res.json({
+            success: true,
+            data: result.recordset
+        });
+    } catch (error: any) {
+        console.error('❌ Error al obtener agentes de la agencia:', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+// ============================================
 // 🔥 GET /api/tickets/:id/detalle - Obtener detalle con mensajes
 // ============================================
 router.get('/:id/detalle', authMiddleware, async (req: any, res: any) => {
@@ -928,7 +986,8 @@ router.post('/', authMiddleware, handleTicketUpload(upload.array('archivos', MAX
             area, 
             descripcion, 
             usuario_id, 
-            agencia_id 
+            agencia_id,
+            agente_id
         } = req.body;
 
         writeLog(`[POST /tickets] Iniciando creación de ticket - asunto: "${asunto}", usuario_id: ${usuario_id}, agencia_id: ${agencia_id}`);
@@ -967,9 +1026,52 @@ router.post('/', authMiddleware, handleTicketUpload(upload.array('archivos', MAX
             });
         }
 
+        const agenciaIdNum = parseInt(agencia_id);
+
+        // Verificar si la agencia es Corporativo Huerta (grupohuerta) para exigir agente
+        const agenciaRes = await pool.request()
+            .input('agencia_id', agenciaIdNum)
+            .query('SELECT subdominio FROM tbl_agencias WHERE id = @agencia_id');
+
+        const agenciaSubdominio = agenciaRes.recordset[0]?.subdominio?.toLowerCase() || '';
+        const isCorporativoHuerta = agenciaSubdominio === 'grupohuerta';
+
+        let parsedAgenteId: number | null = null;
+        if (agente_id !== undefined && agente_id !== null && String(agente_id).trim() !== '') {
+            const num = parseInt(String(agente_id), 10);
+            if (!isNaN(num)) {
+                parsedAgenteId = num;
+            }
+        }
+
+        if (isCorporativoHuerta) {
+            if (!parsedAgenteId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Debes seleccionar un agente para dirigir tu ticket.'
+                });
+            }
+
+            const agenteCheck = await pool.request()
+                .input('agente_id', parsedAgenteId)
+                .input('agencia_id', agenciaIdNum)
+                .query(`
+                    SELECT id FROM tbl_usuarios
+                    WHERE id = @agente_id AND agencia_id = @agencia_id AND rol IN ('admin', 'agente') AND activo = 1
+                `);
+
+            if (agenteCheck.recordset.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'El agente seleccionado no es válido para esta agencia.'
+                });
+            }
+        }
+
         const result = await pool.request()
-            .input('agencia_id', parseInt(agencia_id))
+            .input('agencia_id', agenciaIdNum)
             .input('usuario_id', parseInt(usuario_id))
+            .input('agente_id', parsedAgenteId)
             .input('asunto', asunto)
             .input('tipo', tipo || 'problema')
             .input('descripcion', descripcion)
@@ -978,11 +1080,12 @@ router.post('/', authMiddleware, handleTicketUpload(upload.array('archivos', MAX
             .input('area', area || '')
             .query(`
                 INSERT INTO tbl_tickets 
-                (agencia_id, usuario_id, asunto, tipo, descripcion, prioridad, estado, area, numero_secuencial)
+                (agencia_id, usuario_id, agente_id, asunto, tipo, descripcion, prioridad, estado, area, numero_secuencial)
                 OUTPUT INSERTED.id, INSERTED.numero_secuencial
                 VALUES (
                     @agencia_id, 
                     @usuario_id, 
+                    @agente_id,
                     @asunto, 
                     @tipo, 
                     @descripcion, 
@@ -1006,14 +1109,15 @@ router.post('/', authMiddleware, handleTicketUpload(upload.array('archivos', MAX
             ? `${userRes.recordset[0].nombre} ${userRes.recordset[0].apellido || ''}`.trim()
             : 'Usuario';
 
-        writeLog(`[POST /tickets] Llamando a crearNotificaciones para ticketId: ${ticketId}, agencia_id: ${agencia_id}, creador: ${creadorNombre}`);
-        // Crear notificación para admins de la agencia
+        writeLog(`[POST /tickets] Llamando a crearNotificaciones para ticketId: ${ticketId}, agencia_id: ${agencia_id}, creador: ${creadorNombre}, agenteId: ${parsedAgenteId}`);
+        // Crear notificación: en Corporativo Huerta solo al agente seleccionado; en el resto a los admins de la agencia
         await crearNotificaciones(
             ticketId,
-            parseInt(agencia_id),
+            agenciaIdNum,
             `Nuevo ticket #${numeroSecuencial} creado por ${creadorNombre}: ${asunto}`,
-            null,
-            parseInt(usuario_id)
+            parsedAgenteId,
+            parseInt(usuario_id),
+            isCorporativoHuerta && parsedAgenteId !== null
         );
 
         // Si el ticket es creado por un administrador/agente en nombre del cliente, notificar al cliente en tiempo real

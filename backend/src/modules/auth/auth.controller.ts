@@ -94,7 +94,8 @@ export class AuthController {
                 rol,
                 telefono,
                 puesto,
-                area
+                area,
+                agencia_visualizacion
             } = req.body;
             
             const currentUser = req.user;
@@ -146,7 +147,8 @@ export class AuthController {
                 rol: userRol,
                 telefono: telefono || '',
                 puesto: puesto || '',
-                area: area || ''
+                area: area || '',
+                agencia_visualizacion: agencia_visualizacion ? String(agencia_visualizacion).trim() : null
             });
 
             res.status(201).json({
@@ -329,7 +331,7 @@ export class AuthController {
                 .input('agenciaId', agenciaId)
                 .query(`
                     SELECT id, nombre, apellido, email, telefono, puesto, area, 
-                           rol, activo, fecha_creacion, avatar_url
+                           agencia_visualizacion, rol, activo, fecha_creacion, avatar_url
                     FROM tbl_usuarios 
                     WHERE agencia_id = @agenciaId
                     ORDER BY fecha_creacion DESC
@@ -362,7 +364,7 @@ export class AuthController {
 
             const pool = await getConnection();
             const result = await pool.request().query(`
-                SELECT id, nombre, apellido, email, rol, agencia_id, activo, fecha_creacion
+                SELECT id, nombre, apellido, email, rol, agencia_id, agencia_visualizacion, activo, fecha_creacion
                 FROM tbl_usuarios 
                 WHERE rol IN ('admin', 'superadmin')
                 ORDER BY fecha_creacion DESC
@@ -393,7 +395,8 @@ export class AuthController {
                 agencia_id,
                 telefono,
                 puesto,
-                area
+                area,
+                agencia_visualizacion
             } = req.body;
             const currentUser = req.user;
 
@@ -457,16 +460,19 @@ export class AuthController {
                 request.input('apellido', apellido);
             }
 
+            const targetAgenciaId = agencia_id ? parseInt(agencia_id) : userToUpdate.agencia_id;
+
             if (email !== undefined && email.trim() !== '') {
                 const emailCheck = await pool.request()
                     .input('email', email)
+                    .input('agenciaId', targetAgenciaId)
                     .input('id', userId)
-                    .query('SELECT id FROM tbl_usuarios WHERE email = @email AND id != @id');
+                    .query('SELECT id FROM tbl_usuarios WHERE email = @email AND agencia_id = @agenciaId AND id != @id');
 
                 if (emailCheck.recordset.length > 0) {
                     return res.status(400).json({
                         success: false,
-                        error: 'El correo electrónico ya está registrado por otro usuario.'
+                        error: 'El correo electrónico ya está registrado en esta agencia.'
                     });
                 }
                 updates.push('email = @email');
@@ -486,6 +492,11 @@ export class AuthController {
             if (area !== undefined) {
                 updates.push('area = @area');
                 request.input('area', area);
+            }
+
+            if (agencia_visualizacion !== undefined) {
+                updates.push('agencia_visualizacion = @agencia_visualizacion');
+                request.input('agencia_visualizacion', agencia_visualizacion ? String(agencia_visualizacion).trim() : null);
             }
 
             if (password && password.trim() !== '') {
