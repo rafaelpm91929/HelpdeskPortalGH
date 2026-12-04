@@ -31,13 +31,27 @@ const getSmtpTransporter = () => {
     if (!smtpTransporter) {
         const user = process.env.SMTP_USER;
         const pass = process.env.SMTP_PASS;
+        const host = process.env.SMTP_HOST;
         if (!user || !pass) {
             throw new Error('Missing SMTP_USER or SMTP_PASS in environment variables');
         }
-        smtpTransporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: { user, pass }
-        });
+        if (host) {
+            const port = parseInt(process.env.SMTP_PORT || '465', 10);
+            const secure = process.env.SMTP_SECURE !== undefined
+                ? process.env.SMTP_SECURE === 'true'
+                : port === 465;
+            smtpTransporter = nodemailer.createTransport({
+                host,
+                port,
+                secure,
+                auth: { user, pass }
+            });
+        } else {
+            smtpTransporter = nodemailer.createTransport({
+                service: 'gmail',
+                auth: { user, pass }
+            });
+        }
     }
     return smtpTransporter;
 };
@@ -52,7 +66,22 @@ export const sendNotificationEmail = async (
     linkPortal?: string
 ) => {
     try {
-        // Opción A: EmailJS (Prioridad 1)
+        // Opción A: SMTP propio / cPanel (Prioridad 1 cuando está configurado SMTP_HOST)
+        if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+            writeEmailLog(`[email.service] Enviando vía SMTP (${process.env.SMTP_HOST}) a: ${to}, asunto: "${subject}"`);
+            const transporter = getSmtpTransporter();
+            const fromEmail = process.env.SMTP_FROM || process.env.SMTP_USER;
+            const info = await transporter.sendMail({
+                from: `"Helpdesk Portal" <${fromEmail}>`,
+                to: to,
+                subject: subject,
+                html: htmlContent
+            });
+            writeEmailLog(`[email.service] ✅ Email enviado exitosamente (SMTP cPanel). Message ID: ${info.messageId}`);
+            return { success: true, id: info.messageId };
+        }
+
+        // Opción B: EmailJS (Respaldo si no hay SMTP_HOST)
         if (process.env.EMAILJS_PUBLIC_KEY) {
             writeEmailLog(`[email.service] Enviando vía EmailJS a: ${to}, asunto: "${subject}"`);
             
@@ -158,6 +187,31 @@ export const sendCredentialsEmail = async (
     linkPortal: string
 ) => {
     try {
+        // SMTP propio / cPanel (Prioridad 1 cuando está configurado SMTP_HOST)
+        if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+            const transporter = getSmtpTransporter();
+            const fromEmail = process.env.SMTP_FROM || process.env.SMTP_USER;
+            await transporter.sendMail({
+                from: `"Helpdesk Portal" <${fromEmail}>`,
+                to: to,
+                subject: `Accesos para tu portal de soporte - ${agencyName}`,
+                html: `
+                    <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+                        <h2 style="color: #2563eb;">¡Bienvenido a Helpdesk Portal!</h2>
+                        <p>Se ha configurado tu acceso como Administrador para la agencia <strong>${agencyName}</strong>.</p>
+                        <p><strong>Detalles de tu cuenta:</strong></p>
+                        <table style="border-collapse: collapse; width: 100%; max-width: 400px; margin-bottom: 20px;">
+                            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 8px 0; font-weight: bold;">Portal:</td><td style="padding: 8px 0;"><a href="${linkPortal}">${linkPortal}</a></td></tr>
+                            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 8px 0; font-weight: bold;">Email:</td><td style="padding: 8px 0;">${adminEmail}</td></tr>
+                            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 8px 0; font-weight: bold;">Contraseña:</td><td style="padding: 8px 0; font-family: monospace; font-size: 14px;">${adminPass}</td></tr>
+                        </table>
+                        <p>Por seguridad, te recomendamos cambiar tu contraseña al ingresar al portal.</p>
+                    </div>
+                `
+            });
+            return { success: true };
+        }
+
         if (process.env.EMAILJS_PUBLIC_KEY) {
             const serviceId = process.env.EMAILJS_SERVICE_ID || 'default_service';
             const templateId = process.env.EMAILJS_CREDS_TEMPLATE_ID || process.env.EMAILJS_TEMPLATE_ID;
