@@ -600,23 +600,16 @@ export class AuthController {
 
             await pool.request()
                 .input('id', userId)
-                .query('DELETE FROM tbl_actividades WHERE usuario_id = @id');
-
-            await pool.request()
-                .input('id', userId)
-                .query('DELETE FROM tbl_notificaciones WHERE usuario_id = @id');
-
-            await pool.request()
-                .input('id', userId)
-                .query('DELETE FROM tbl_mensajes WHERE usuario_id = @id');
-
-            await pool.request()
-                .input('id', userId)
-                .query('DELETE FROM tbl_tickets WHERE usuario_id = @id');
-
-            await pool.request()
-                .input('id', userId)
-                .query('DELETE FROM tbl_usuarios WHERE id = @id');
+                .query(`
+                    DELETE FROM tbl_actividades WHERE usuario_id = @id OR ticket_id IN (SELECT id FROM tbl_tickets WHERE usuario_id = @id);
+                    DELETE FROM tbl_notificaciones WHERE usuario_id = @id OR ticket_id IN (SELECT id FROM tbl_tickets WHERE usuario_id = @id);
+                    DELETE FROM tbl_mensajes WHERE usuario_id = @id OR ticket_id IN (SELECT id FROM tbl_tickets WHERE usuario_id = @id);
+                    UPDATE tbl_tickets SET agente_id = NULL WHERE agente_id = @id;
+                    DELETE FROM tbl_tickets WHERE usuario_id = @id;
+                    IF OBJECT_ID('tbl_uso_tiempo', 'U') IS NOT NULL
+                        DELETE FROM tbl_uso_tiempo WHERE usuario_id = @id;
+                    DELETE FROM tbl_usuarios WHERE id = @id;
+                `);
 
             res.json({
                 success: true,
