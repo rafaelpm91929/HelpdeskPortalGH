@@ -327,13 +327,14 @@ export class AuthController {
             }
 
             const pool = await getConnection();
+            const hideSuperadmins = currentUser.rol !== 'superadmin' ? " AND rol != 'superadmin'" : '';
             const result = await pool.request()
                 .input('agenciaId', agenciaId)
                 .query(`
                     SELECT id, nombre, apellido, email, telefono, puesto, area, 
                            agencia_visualizacion, rol, activo, fecha_creacion, avatar_url
                     FROM tbl_usuarios 
-                    WHERE agencia_id = @agenciaId
+                    WHERE agencia_id = @agenciaId${hideSuperadmins}
                     ORDER BY fecha_creacion DESC
                 `);
 

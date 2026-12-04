@@ -107,6 +107,8 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
     const [tickets, setTickets] = useState<ITicket[]>([]);
     const [areas, setAreas] = useState<IArea[]>([]);
     const [agentes, setAgentes] = useState<{ id: number; nombre: string; apellido: string; agencia_visualizacion?: string; rol: string }[]>([]);
+    const [showAgenteDropdown, setShowAgenteDropdown] = useState(false);
+    const agenteDropdownRef = useRef<HTMLDivElement | null>(null);
     const [agenciaInfo, setAgenciaInfo] = useState<IAgenciaInfo | null>(null);
     const [selectedTicket, setSelectedTicket] = useState<ITicket | null>(null);
     const selectedTicketIdRef = useRef<number | null>(null);
@@ -350,6 +352,16 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
     });
 
     const isCorporativoHuerta = agenciaInfo?.subdominio?.trim().toLowerCase() === 'grupohuerta';
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (agenteDropdownRef.current && !agenteDropdownRef.current.contains(event.target as Node)) {
+                setShowAgenteDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     // ============================================
     // FUNCIÓN PARA PARSEAR ARCHIVOS
@@ -1842,40 +1854,120 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                                 </div>
 
                                 {/* Agente destino (solo Corporativo Huerta) */}
-                                {isCorporativoHuerta && (
-                                    <div style={{ gridColumn: 'span 2' }}>
-                                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
-                                            Agente *
-                                        </label>
-                                        <select
-                                            required
-                                            value={formData.agente_id}
-                                            onChange={(e) => setFormData({ ...formData, agente_id: e.target.value })}
-                                            style={{
-                                                width: '100%',
-                                                padding: '10px 12px',
-                                                border: '1px solid #d1d5db',
-                                                borderRadius: '6px',
-                                                outline: 'none',
-                                                fontSize: '14px',
-                                                backgroundColor: 'white'
-                                            }}
-                                        >
-                                            <option value="">Seleccionar agente...</option>
-                                            {agentes.map((ag) => {
-                                                const nombreCompleto = `${ag.nombre} ${ag.apellido || ''}`.trim();
-                                                const label = ag.agencia_visualizacion?.trim()
-                                                    ? `${ag.agencia_visualizacion.trim()} (${nombreCompleto})`
-                                                    : nombreCompleto;
-                                                return (
-                                                    <option key={ag.id} value={ag.id}>
-                                                        {label}
-                                                    </option>
-                                                );
-                                            })}
-                                        </select>
-                                    </div>
-                                )}
+                                {isCorporativoHuerta && (() => {
+                                    const selectedAgente = agentes.find(ag => String(ag.id) === String(formData.agente_id));
+                                    return (
+                                        <div ref={agenteDropdownRef} style={{ gridColumn: 'span 2', position: 'relative' }}>
+                                            <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '4px' }}>
+                                                Agente *
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowAgenteDropdown(prev => !prev)}
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '10px 12px',
+                                                    border: '1px solid #d1d5db',
+                                                    borderRadius: '6px',
+                                                    outline: 'none',
+                                                    fontSize: '14px',
+                                                    backgroundColor: 'white',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'space-between',
+                                                    textAlign: 'left',
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                <span>
+                                                    {selectedAgente ? (
+                                                        selectedAgente.agencia_visualizacion?.trim() ? (
+                                                            <>
+                                                                <span style={{ fontWeight: 600, fontSize: '14px', color: '#111827' }}>
+                                                                    {selectedAgente.agencia_visualizacion.trim()}
+                                                                </span>
+                                                                <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '6px' }}>
+                                                                    ({`${selectedAgente.nombre} ${selectedAgente.apellido || ''}`.trim()})
+                                                                </span>
+                                                            </>
+                                                        ) : (
+                                                            <span style={{ fontSize: '14px', color: '#111827' }}>
+                                                                {`${selectedAgente.nombre} ${selectedAgente.apellido || ''}`.trim()}
+                                                            </span>
+                                                        )
+                                                    ) : (
+                                                        <span style={{ color: '#6b7280' }}>Seleccionar agente...</span>
+                                                    )}
+                                                </span>
+                                                <span style={{ color: '#6b7280', fontSize: '12px', marginLeft: '8px' }}>▼</span>
+                                            </button>
+
+                                            {showAgenteDropdown && (
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    top: '100%',
+                                                    left: 0,
+                                                    right: 0,
+                                                    marginTop: '4px',
+                                                    backgroundColor: 'white',
+                                                    border: '1px solid #d1d5db',
+                                                    borderRadius: '6px',
+                                                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                                                    maxHeight: '240px',
+                                                    overflowY: 'auto',
+                                                    zIndex: 50
+                                                }}>
+                                                    {agentes.length === 0 ? (
+                                                        <div style={{ padding: '10px 12px', fontSize: '13px', color: '#6b7280' }}>
+                                                            No hay agentes disponibles
+                                                        </div>
+                                                    ) : (
+                                                        agentes.map((ag) => {
+                                                            const nombreCompleto = `${ag.nombre} ${ag.apellido || ''}`.trim();
+                                                            const isSelected = String(ag.id) === String(formData.agente_id);
+                                                            return (
+                                                                <div
+                                                                    key={ag.id}
+                                                                    onClick={() => {
+                                                                        setFormData({ ...formData, agente_id: String(ag.id) });
+                                                                        setShowAgenteDropdown(false);
+                                                                    }}
+                                                                    style={{
+                                                                        padding: '10px 12px',
+                                                                        cursor: 'pointer',
+                                                                        backgroundColor: isSelected ? '#eff6ff' : 'white',
+                                                                        borderBottom: '1px solid #f3f4f6'
+                                                                    }}
+                                                                    onMouseEnter={(e) => {
+                                                                        if (!isSelected) e.currentTarget.style.backgroundColor = '#f9fafb';
+                                                                    }}
+                                                                    onMouseLeave={(e) => {
+                                                                        e.currentTarget.style.backgroundColor = isSelected ? '#eff6ff' : 'white';
+                                                                    }}
+                                                                >
+                                                                    {ag.agencia_visualizacion?.trim() ? (
+                                                                        <>
+                                                                            <span style={{ fontWeight: 600, fontSize: '14px', color: '#111827' }}>
+                                                                                {ag.agencia_visualizacion.trim()}
+                                                                            </span>
+                                                                            <span style={{ fontSize: '11.5px', color: '#6b7280', marginLeft: '6px' }}>
+                                                                                ({nombreCompleto})
+                                                                            </span>
+                                                                        </>
+                                                                    ) : (
+                                                                        <span style={{ fontSize: '14px', color: '#111827' }}>
+                                                                            {nombreCompleto}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
 
                                 {/* Descripción */}
                                 <div style={{ gridColumn: 'span 2' }}>
