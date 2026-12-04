@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api } from '../api/axios.config';
 import { PUBLIC_IP } from '../config';
+import { SantaHat } from '../components/SantaHat';
 
 export const LoginPage: React.FC = () => {
     const [email, setEmail] = useState('');
@@ -267,6 +268,52 @@ export const LoginPage: React.FC = () => {
                 overflow: 'hidden'
             }}
         >
+            {/* Paisaje navideño semitransparente de fondo */}
+            <div style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: 'url(/navidad-bg.jpg)',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                opacity: 0.22,
+                pointerEvents: 'none',
+                zIndex: 0
+            }} />
+
+            {/* Efecto sutil de nieve cayendo */}
+            <div style={{
+                position: 'absolute',
+                inset: 0,
+                overflow: 'hidden',
+                pointerEvents: 'none',
+                zIndex: 1
+            }}>
+                {Array.from({ length: 32 }).map((_, i) => {
+                    const left = ((i * 37) % 100);
+                    const size = 3 + (i % 4) * 1.5;
+                    const duration = 7 + (i % 6) * 1.8;
+                    const delay = -((i * 1.3) % 10);
+                    const opacity = 0.25 + (i % 4) * 0.12;
+                    return (
+                        <div
+                            key={i}
+                            style={{
+                                position: 'absolute',
+                                top: '-12px',
+                                left: `${left}%`,
+                                width: `${size}px`,
+                                height: `${size}px`,
+                                borderRadius: '50%',
+                                backgroundColor: '#ffffff',
+                                opacity,
+                                filter: 'blur(0.4px)',
+                                animation: `navidadSnowfall ${duration}s linear ${delay}s infinite`
+                            }}
+                        />
+                    );
+                })}
+            </div>
+
             {/* Animación de olas con movimiento del mouse */}
             <div style={{
                 position: 'absolute',
@@ -349,6 +396,18 @@ export const LoginPage: React.FC = () => {
 
             {/* Inyección de estilos CSS para animaciones y efectos interactivos */}
             <style>{`
+                @keyframes navidadSnowfall {
+                    0% {
+                        transform: translateY(-10px) translateX(0px);
+                    }
+                    50% {
+                        transform: translateY(50vh) translateX(14px);
+                    }
+                    100% {
+                        transform: translateY(105vh) translateX(-10px);
+                    }
+                }
+
                 @keyframes waveFloat {
                     0%, 100% {
                         transform: scale(1) rotate(0deg);
@@ -725,17 +784,24 @@ export const LoginPage: React.FC = () => {
                     />
                 </div>
 
-                {/* Smarty imagen con halo y float de inactividad */}
-                <img
-                    src="/robot.png"
-                    alt="Smarty Asistente"
-                    style={{
-                        width: '100%',
-                        height: 'auto',
-                        filter: 'drop-shadow(0 0 15px rgba(56, 189, 248, 0.55))',
-                        animation: 'smartyFloatIdle 3s ease-in-out infinite'
-                    }}
-                />
+                {/* Smarty imagen con gorrito navideño, halo y float de inactividad */}
+                <div style={{
+                    position: 'relative',
+                    width: '100%',
+                    animation: 'smartyFloatIdle 3s ease-in-out infinite'
+                }}>
+                    <SantaHat size={58} top="-24px" left="54%" rotate={-10} />
+                    <img
+                        src="/robot.png"
+                        alt="Smarty Asistente"
+                        style={{
+                            width: '100%',
+                            height: 'auto',
+                            filter: 'drop-shadow(0 0 15px rgba(56, 189, 248, 0.55))',
+                            display: 'block'
+                        }}
+                    />
+                </div>
 
                 {/* Estela/Brillo debajo de Smarty */}
                 <div

@@ -4,6 +4,7 @@ import { api } from '../api/axios.config';
 import toast from 'react-hot-toast';
 import { logout } from '../utils/logout';
 import { IMAGE_BASE_URL, API_BASE_URL } from '../config';
+import { SantaHat } from '../components/SantaHat';
 
 // ============================================
 // TIPOS
@@ -743,15 +744,19 @@ export const UserPortal: React.FC<UserPortalProps> = ({ agenciaParam }) => {
                     justifyContent: 'center',
                     pointerEvents: 'none'
                 }}>
-                    <img 
-                        src="/robot.png" 
-                        alt="Smarty Asistente" 
-                        style={{
-                            width: '100px',
-                            height: 'auto',
-                            filter: `drop-shadow(0 0 15px ${colores.primario})`,
-                        }}
-                    />
+                    <div style={{ position: 'relative', display: 'inline-block' }}>
+                        <SantaHat size={48} top="-20px" left="54%" rotate={-10} />
+                        <img 
+                            src="/robot.png" 
+                            alt="Smarty Asistente" 
+                            style={{
+                                width: '100px',
+                                height: 'auto',
+                                filter: `drop-shadow(0 0 15px ${colores.primario})`,
+                                display: 'block'
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <div style={{

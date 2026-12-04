@@ -1778,183 +1778,233 @@ export const SuperAdminDashboard: React.FC = () => {
 
                         {loadingAdmins ? (
                             <p style={{ color: '#f8fafc' }}>Cargando...</p>
-                        ) : (
-                            <div style={{
-                                backgroundColor: 'rgba(30, 41, 59, 0.45)',
-                                backdropFilter: 'blur(12px)',
-                                borderRadius: '12px',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                overflowY: 'auto',
-                                overflowX: 'auto',
-                                maxHeight: '320px',
-                                boxShadow: '0 8px 32px rgba(0,0,0,0.25)'
-                            }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                    <thead style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)' }}>
-                                        <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                                            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#cbd5e1' }}>Nombre</th>
-                                            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#cbd5e1' }}>Email</th>
-                                            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#cbd5e1' }}>Agencia</th>
-                                            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#cbd5e1' }}>Rol</th>
-                                            <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#cbd5e1' }}>Acciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {admins
-                                            .filter(admin => 
-                                                admin.nombre.toLowerCase().includes(searchAdmin.toLowerCase()) ||
-                                                admin.apellido.toLowerCase().includes(searchAdmin.toLowerCase()) ||
-                                                admin.email.toLowerCase().includes(searchAdmin.toLowerCase())
-                                            )
-                                            .map((admin) => {
-                                            const agencia = agencias.find(a => a.id === admin.agencia_id);
-                                            const initials = ((admin.nombre ? admin.nombre[0] : '') + (admin.apellido ? admin.apellido[0] : '')).toUpperCase();
-                                            return (
-                                                <tr key={admin.id} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                                    <td style={{ padding: '12px 16px' }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                            <div style={{
-                                                                width: '32px',
-                                                                height: '32px',
-                                                                borderRadius: '50%',
-                                                                backgroundColor: agencia?.colores_primario || '#2563eb',
-                                                                color: 'white',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                fontSize: '12px',
-                                                                fontWeight: 'bold',
-                                                                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                                                            }}>
-                                                                {initials}
-                                                            </div>
-                                                            <div>
-                                                                <span style={{ fontWeight: '600', color: '#ffffff' }}>{admin.nombre} {admin.apellido}</span>
-                                                                {admin.id === user.id && (
-                                                                    <span style={{
-                                                                        marginLeft: '8px',
-                                                                        padding: '2px 8px',
-                                                                        backgroundColor: 'rgba(96, 165, 250, 0.15)',
-                                                                        borderRadius: '4px',
-                                                                        fontSize: '10px',
-                                                                        color: '#60a5fa',
-                                                                        fontWeight: 'bold'
+                        ) : (() => {
+                            const corporativoAgencia = agencias.find(a => a.subdominio?.trim().toLowerCase() === 'grupohuerta');
+                            const term = searchAdmin.toLowerCase();
+                            const filteredAdmins = admins.filter(admin => {
+                                const agenciaNombre = agencias.find(a => a.id === admin.agencia_id)?.nombre?.toLowerCase() || '';
+                                return (
+                                    admin.nombre.toLowerCase().includes(term) ||
+                                    admin.apellido.toLowerCase().includes(term) ||
+                                    admin.email.toLowerCase().includes(term) ||
+                                    (admin.agencia_visualizacion || '').toLowerCase().includes(term) ||
+                                    agenciaNombre.includes(term)
+                                );
+                            });
+
+                            const otrosAdmins = filteredAdmins.filter(a => a.agencia_id !== corporativoAgencia?.id);
+                            const corporativoAdmins = filteredAdmins.filter(a => a.agencia_id === corporativoAgencia?.id);
+
+                            const renderAdminSection = (titulo: string, lista: IUsuario[], esCorporativo: boolean) => (
+                                <div style={{
+                                    backgroundColor: 'rgba(30, 41, 59, 0.45)',
+                                    backdropFilter: 'blur(12px)',
+                                    borderRadius: '12px',
+                                    border: esCorporativo ? '1px solid rgba(56, 189, 248, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
+                                    boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    overflow: 'hidden'
+                                }}>
+                                    <div style={{
+                                        padding: '12px 16px',
+                                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                                        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center'
+                                    }}>
+                                        <span style={{ fontSize: '14px', fontWeight: '700', color: '#f8fafc' }}>
+                                            {titulo}
+                                        </span>
+                                        <span style={{
+                                            fontSize: '12px',
+                                            fontWeight: '700',
+                                            padding: '2px 8px',
+                                            borderRadius: '999px',
+                                            backgroundColor: esCorporativo ? 'rgba(56, 189, 248, 0.15)' : 'rgba(99, 102, 241, 0.15)',
+                                            color: esCorporativo ? '#38bdf8' : '#a5b4fc'
+                                        }}>
+                                            {lista.length}
+                                        </span>
+                                    </div>
+                                    <div style={{ overflowY: 'auto', overflowX: 'auto', maxHeight: '380px' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <thead style={{ backgroundColor: 'rgba(15, 23, 42, 0.45)', position: 'sticky', top: 0, zIndex: 1 }}>
+                                                <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                                                    <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: '11px', fontWeight: '600', color: '#cbd5e1' }}>Nombre</th>
+                                                    <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: '11px', fontWeight: '600', color: '#cbd5e1' }}>
+                                                        {esCorporativo ? 'Agencia Visualización' : 'Agencia'}
+                                                    </th>
+                                                    <th style={{ padding: '10px 12px', textAlign: 'center', fontSize: '11px', fontWeight: '600', color: '#cbd5e1' }}>Acciones</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {lista.length === 0 ? (
+                                                    <tr>
+                                                        <td colSpan={3} style={{ padding: '20px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
+                                                            No hay administradores en este apartado
+                                                        </td>
+                                                    </tr>
+                                                ) : lista.map((admin) => {
+                                                    const agencia = agencias.find(a => a.id === admin.agencia_id);
+                                                    const initials = ((admin.nombre ? admin.nombre[0] : '') + (admin.apellido ? admin.apellido[0] : '')).toUpperCase();
+                                                    return (
+                                                        <tr key={admin.id} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                                                            <td style={{ padding: '10px 12px' }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                                    <div style={{
+                                                                        width: '30px',
+                                                                        height: '30px',
+                                                                        borderRadius: '50%',
+                                                                        backgroundColor: agencia?.colores_primario || '#2563eb',
+                                                                        color: 'white',
+                                                                        display: 'flex',
+                                                                        alignItems: 'center',
+                                                                        justifyContent: 'center',
+                                                                        fontSize: '11px',
+                                                                        fontWeight: 'bold',
+                                                                        flexShrink: 0
                                                                     }}>
-                                                                        Tú
+                                                                        {initials}
+                                                                    </div>
+                                                                    <div style={{ minWidth: 0 }}>
+                                                                        <div style={{ fontWeight: '600', color: '#ffffff', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                                            <span>{admin.nombre} {admin.apellido}</span>
+                                                                            {admin.id === user.id && (
+                                                                                <span style={{
+                                                                                    padding: '1px 6px',
+                                                                                    backgroundColor: 'rgba(96, 165, 250, 0.15)',
+                                                                                    borderRadius: '4px',
+                                                                                    fontSize: '10px',
+                                                                                    color: '#60a5fa',
+                                                                                    fontWeight: 'bold'
+                                                                                }}>
+                                                                                    Tú
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div style={{ color: '#94a3b8', fontSize: '11.5px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                            {admin.email}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td style={{ padding: '10px 12px' }}>
+                                                                {esCorporativo ? (
+                                                                    <span style={{
+                                                                        padding: '3px 8px',
+                                                                        backgroundColor: admin.agencia_visualizacion ? 'rgba(56, 189, 248, 0.15)' : 'rgba(148, 163, 184, 0.12)',
+                                                                        borderRadius: '4px',
+                                                                        fontSize: '11.5px',
+                                                                        color: admin.agencia_visualizacion ? '#38bdf8' : '#94a3b8',
+                                                                        fontWeight: '600',
+                                                                        display: 'inline-block'
+                                                                    }}>
+                                                                        {admin.agencia_visualizacion?.trim() || 'Sin asignar'}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span style={{
+                                                                        padding: '3px 8px',
+                                                                        backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                                                                        borderRadius: '4px',
+                                                                        fontSize: '11.5px',
+                                                                        color: '#a5b4fc',
+                                                                        fontWeight: '600',
+                                                                        display: 'inline-block'
+                                                                    }}>
+                                                                        {agencia?.nombre || 'Sin agencia'}
                                                                     </span>
                                                                 )}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td style={{ padding: '12px 16px', color: '#94a3b8' }}>{admin.email}</td>
-                                                    <td style={{ padding: '12px 16px' }}>
-                                                        <span style={{
-                                                            padding: '2px 8px',
-                                                            backgroundColor: 'rgba(99, 102, 241, 0.15)',
-                                                            borderRadius: '4px',
-                                                            fontSize: '12px',
-                                                            color: '#818cf8',
-                                                            fontWeight: '600'
-                                                        }}>
-                                                            {agencia?.nombre || 'Sin agencia'}
-                                                        </span>
-                                                    </td>
-                                                    <td style={{ padding: '12px 16px' }}>
-                                                        <span style={{
-                                                            padding: '2px 8px',
-                                                            backgroundColor: admin.rol === 'superadmin' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                                                            borderRadius: '4px',
-                                                            fontSize: '12px',
-                                                            color: admin.rol === 'superadmin' ? '#fbbf24' : '#60a5fa',
-                                                            fontWeight: '600'
-                                                        }}>
-                                                            {admin.rol}
-                                                        </span>
-                                                    </td>
-                                                    <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-                                                        {admin.id !== user.id && (
-                                                            <button
-                                                                onClick={() => setMessagingUser(admin)}
-                                                                style={{
-                                                                    padding: '6px 12px',
-                                                                    backgroundColor: 'rgba(96, 165, 250, 0.1)',
-                                                                    border: '1px solid rgba(96, 165, 250, 0.25)',
-                                                                    borderRadius: '4px',
-                                                                    cursor: 'pointer',
-                                                                    marginRight: '6px',
-                                                                    color: '#60a5fa',
-                                                                    fontSize: '12px',
-                                                                    fontWeight: '600',
-                                                                    transition: 'all 0.2s'
-                                                                }}
-                                                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(96, 165, 250, 0.18)'}
-                                                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(96, 165, 250, 0.1)'}
-                                                                title="Enviar mensaje directo"
-                                                            >
-                                                                ✉️ Mensaje
-                                                            </button>
-                                                        )}
+                                                            </td>
+                                                            <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                                                {admin.id !== user.id && (
+                                                                    <button
+                                                                        onClick={() => setMessagingUser(admin)}
+                                                                        style={{
+                                                                            padding: '5px 8px',
+                                                                            backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                                                                            border: '1px solid rgba(96, 165, 250, 0.25)',
+                                                                            borderRadius: '4px',
+                                                                            cursor: 'pointer',
+                                                                            marginRight: '4px',
+                                                                            color: '#60a5fa',
+                                                                            fontSize: '11px',
+                                                                            fontWeight: '600'
+                                                                        }}
+                                                                        title="Enviar mensaje directo"
+                                                                    >
+                                                                        ✉️
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setEditingAdmin(admin);
+                                                                        setAdminForm({
+                                                                            nombre: admin.nombre,
+                                                                            apellido: admin.apellido,
+                                                                            email: admin.email,
+                                                                            password: '',
+                                                                            agencia_id: admin.agencia_id,
+                                                                            agencia_visualizacion: admin.agencia_visualizacion || ''
+                                                                        });
+                                                                        setShowAdminModal(true);
+                                                                    }}
+                                                                    style={{
+                                                                        padding: '5px 8px',
+                                                                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                                                                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                                        borderRadius: '4px',
+                                                                        cursor: 'pointer',
+                                                                        marginRight: '4px',
+                                                                        color: '#cbd5e1',
+                                                                        fontSize: '11px',
+                                                                        fontWeight: '600'
+                                                                    }}
+                                                                    title="Editar administrador"
+                                                                >
+                                                                    ✏️
+                                                                </button>
+                                                                {admin.id !== user.id && (
+                                                                    <button
+                                                                        onClick={() => deleteAdmin(admin.id)}
+                                                                        style={{
+                                                                            padding: '5px 8px',
+                                                                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                                                            border: '1px solid rgba(239, 68, 68, 0.25)',
+                                                                            borderRadius: '4px',
+                                                                            cursor: 'pointer',
+                                                                            color: '#f87171',
+                                                                            fontSize: '11px',
+                                                                            fontWeight: '600'
+                                                                        }}
+                                                                        title="Eliminar administrador"
+                                                                    >
+                                                                        🗑️
+                                                                    </button>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            );
 
-                                                        <button
-                                                            onClick={() => {
-                                                                setEditingAdmin(admin);
-                                                                setAdminForm({
-                                                                    nombre: admin.nombre,
-                                                                    apellido: admin.apellido,
-                                                                    email: admin.email,
-                                                                    password: '',
-                                                                    agencia_id: admin.agencia_id,
-                                                                    agencia_visualizacion: admin.agencia_visualizacion || ''
-                                                                });
-                                                                setShowAdminModal(true);
-                                                            }}
-                                                            style={{
-                                                                padding: '6px 12px',
-                                                                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                                                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                                                borderRadius: '4px',
-                                                                cursor: 'pointer',
-                                                                marginRight: '6px',
-                                                                color: '#cbd5e1',
-                                                                fontSize: '12px',
-                                                                fontWeight: '600',
-                                                                transition: 'all 0.2s'
-                                                            }}
-                                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)'}
-                                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'}
-                                                            title="Editar administrador"
-                                                        >
-                                                            ✏️
-                                                        </button>
-                                                        {admin.id !== user.id && (
-                                                            <button
-                                                                onClick={() => deleteAdmin(admin.id)}
-                                                                style={{
-                                                                    padding: '6px 12px',
-                                                                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                                                                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                                                                    borderRadius: '4px',
-                                                                    cursor: 'pointer',
-                                                                    color: '#f87171',
-                                                                    fontSize: '12px',
-                                                                    fontWeight: '600',
-                                                                    transition: 'all 0.2s'
-                                                                }}
-                                                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.18)'}
-                                                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
-                                                                title="Eliminar administrador"
-                                                            >
-                                                                🗑️
-                                                            </button>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
+                            return (
+                                <div style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))',
+                                    gap: '20px',
+                                    alignItems: 'start'
+                                }}>
+                                    {renderAdminSection('🏢 Administradores de Agencias', otrosAdmins, false)}
+                                    {renderAdminSection('🏛️ Corporativo Huerta', corporativoAdmins, true)}
+                                </div>
+                            );
+                        })()}
                         <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-start' }}>
                             <button
                                 onClick={() => setShowBroadcastModal(true)}
@@ -2192,10 +2242,10 @@ export const SuperAdminDashboard: React.FC = () => {
                                         }
 
                                         return (
-                                            <tr key={agencia.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                                <td style={{ padding: '16px', fontWeight: '600', color: '#0f172a' }}>{agencia.nombre}</td>
-                                                <td style={{ padding: '16px', color: '#64748b' }}>{agencia.subdominio}</td>
-                                                <td style={{ padding: '16px', color: '#334155' }}>
+                                            <tr key={agencia.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                                                <td style={{ padding: '16px', fontWeight: '600', color: '#f8fafc' }}>{agencia.nombre}</td>
+                                                <td style={{ padding: '16px', color: '#94a3b8' }}>{agencia.subdominio}</td>
+                                                <td style={{ padding: '16px', color: '#e2e8f0' }}>
                                                     {dateStr ? new Date(dateStr).toLocaleDateString() : 'Licencia Permanente'}
                                                 </td>
                                                 <td style={{ padding: '16px' }}>

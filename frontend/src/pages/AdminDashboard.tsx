@@ -8,6 +8,7 @@ import { logout } from '../utils/logout';
 import { PUBLIC_IP, IMAGE_BASE_URL, FRONTEND_BASE_URL, API_BASE_URL } from '../config';
 import { AdminTickets } from '../components/AdminTickets';
 import { AdminStats } from '../components/AdminStats';
+import { SantaHat } from '../components/SantaHat';
 
 // ============================================
 // TIPOS
