@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { api } from '../api/axios.config';
 import { PUBLIC_IP } from '../config';
 import { SantaHat } from '../components/SantaHat';
+import { NavidadScene } from '../components/NavidadScene';
 
 export const LoginPage: React.FC = () => {
     const [email, setEmail] = useState('');
@@ -262,23 +263,14 @@ export const LoginPage: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'radial-gradient(circle at center, #1e3a8a 0%, #090d16 100%)',
+                background: 'linear-gradient(180deg, #02040a 0%, #060b19 28%, #0f2152 66%, #1e3a8a 100%)',
                 fontFamily: 'system-ui, -apple-system, sans-serif',
                 position: 'relative',
                 overflow: 'hidden'
             }}
         >
-            {/* Paisaje navideño semitransparente de fondo */}
-            <div style={{
-                position: 'absolute',
-                inset: 0,
-                backgroundImage: 'url(/navidad-bg.jpg)',
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                opacity: 0.22,
-                pointerEvents: 'none',
-                zIndex: 0
-            }} />
+            {/* Escena navideña pequeña en la esquina inferior derecha */}
+            <NavidadScene />
 
             {/* Efecto sutil de nieve cayendo */}
             <div style={{
